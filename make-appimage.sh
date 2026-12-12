@@ -3,18 +3,29 @@
 set -eu
 
 ARCH=$(uname -m)
-VERSION=$(pacman -Q PACKAGENAME | awk '{print $2; exit}') # example command to get version of application here
+VERSION=$(pacman -Q krdc | awk '{print $2; exit}')
 export ARCH VERSION
 export OUTPATH=./dist
 export ADD_HOOKS="self-updater.hook"
 export UPINFO="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|*$ARCH.AppImage.zsync"
-export ICON=PATH_OR_URL_TO_ICON
-export DESKTOP=PATH_OR_URL_TO_DESKTOP_ENTRY
+export ICON=/usr/share/icons/hicolor/scalable/apps/krdc.svg
+export DESKTOP=/usr/share/applications/org.kde.krdc.desktop
+export STARTUPWMCLASS=krdc
+export DEPLOY_KF=1
 
-# Deploy dependencies
-quick-sharun /PATH/TO/BINARY_AND_LIBRARIES_HERE
+# Deploy dependencies. Pass the VNC and RDP plugins explicitly because KRDC
+# loads them at runtime, so their dependencies would not be found otherwise.
+quick-sharun \
+	/usr/bin/krdc                                               \
+	/usr/lib/qt6/plugins/krdc/krdc_vncplugin.so                 \
+	/usr/lib/qt6/plugins/krdc/krdc_rdpplugin.so                 \
+	/usr/lib/qt6/plugins/krdc/kcms/libkcm_krdc_vncplugin.so     \
+	/usr/lib/qt6/plugins/krdc/kcms/libkcm_krdc_rdpplugin.so
 
-# Additional changes can be done in between here
+# SPICE support is not bundled: it would pull in the whole GTK3/GStreamer
+# stack for a protocol that VNC and RDP already cover.
+rm -f ./AppDir/lib/qt6/plugins/krdc/krdc_spiceplugin.so \
+	./AppDir/lib/qt6/plugins/krdc/kcms/libkcm_krdc_spiceplugin.so
 
 # Turn AppDir into AppImage
 quick-sharun --make-appimage
